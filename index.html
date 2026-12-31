@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ApexBench 3D — GPU Stress &amp; Raytracing Suite</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #121722;
+      --panel-2: #182030;
+      --border: #263147;
+      --text: #e6edf7;
+      --muted: #8fa0bd;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --danger: #ef4444;
+      --ok: #22c55e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Landing UI */
+    .app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(900px 500px at 75% 15%, rgba(56, 189, 248, 0.12), transparent 60%),
+        radial-gradient(700px 450px at 20% 85%, rgba(129, 140, 248, 0.10), transparent 60%),
+        var(--bg);
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 32px;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      background: rgba(11, 14, 20, 0.75);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      font-size: 1.05rem;
+    }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      color: #06101c;
+      font-weight: 900;
+      font-size: 0.9rem;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #86efac;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 10px var(--ok);
+    }
+
+    main.hero {
+      flex: 1;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 44px 28px 64px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    @media (max-width: 880px) {
+      main.hero { grid-template-columns: 1fr; padding-top: 28px; }
+    }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: clamp(2.1rem, 4vw, 3.2rem);
+      line-height: 1.08;
+      font-weight: 800;
+      margin-bottom: 16px;
+    }
+
+    .lead {
+      color: var(--muted);
+      font-size: 1.05rem;
+      line-height: 1.65;
+      margin-bottom: 28px;
+      max-width: 56ch;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 28px;
+    }
+
+    #run-btn {
+      appearance: none;
+      border: 0;
+      cursor: pointer;
+      padding: 16px 28px;
+      border-radius: 12px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      color: #04101d;
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+      box-shadow: 0 12px 32px rgba(56, 189, 248, 0.28);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+
+    #run-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 38px rgba(56, 189, 248, 0.4);
+      filter: brightness(1.06);
+    }
+
+    #run-btn:active {
+      transform: translateY(0);
+    }
+
+    .secondary-note {
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    .specs-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .spec-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .spec-label {
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 6px;
+    }
+
+    .spec-val {
+      font-size: 1.02rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .preview-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .preview-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .metric-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .metric-row {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.92rem;
+    }
+
+    .bar {
+      height: 7px;
+      border-radius: 999px;
+      background: #0d131d;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .bar > i {
+      display: block;
+      height: 100%;
+      width: 78%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    }
+
+    /* Fullscreen Benchmark Stage */
+    #stage {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: none;
+      background: #05070c;
+      overflow: hidden;
+    }
+
+    #stage.active {
+      display: block;
+    }
+
+    #gpu-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud {
+      position: fixed;
+      top: 24px;
+      left: 24px;
+      right: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .hud-box {
+      background: rgba(12, 18, 29, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      backdrop-filter: blur(10px);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-title {
+      font-size: 0.74rem;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+      color: #7dd3fc;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .hud-stat {
+      font-size: 1.22rem;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .hud-stat.warm {
+      color: #fde68a;
+    }
+
+    .test-progress-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: 32px;
+      transform: translateX(-50%);
+      width: min(620px, calc(100vw - 48px));
+      background: rgba(12, 18, 29, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      backdrop-filter: blur(12px);
+      border-radius: 14px;
+      padding: 16px 20px;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .test-progress-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+      margin-bottom: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .test-bar-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9);
+      overflow: hidden;
+    }
+
+    .test-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      transition: width 0.08s linear;
+    }
+
+    .flash-overlay {
+      position: fixed;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      transition: opacity 0.14s ease-out;
+    }
+
+    /* Windows Blue Screen of Death */
+    #bsod {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: none;
+      background: #0078d7;
+      color: #ffffff;
+      padding: min(9vh, 84px) min(8vw, 110px);
+      font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      user-select: none;
+      cursor: none;
+      overflow: hidden;
+    }
+
+    #bsod.active {
+      display: block;
+    }
+
+    .bsod-inner {
+      max-width: 980px;
+    }
+
+    .sad {
+      font-size: clamp(4.5rem, 11vw, 8.2rem);
+      line-height: 1;
+      font-weight: 300;
+      margin-bottom: 24px;
+    }
+
+    .bsod-lead {
+      font-size: clamp(1.35rem, 2.5vw, 2.05rem);
+      line-height: 1.35;
+      font-weight: 300;
+      margin-bottom: 28px;
+    }
+
+    .bsod-pct {
+      font-size: clamp(1.2rem, 2.2vw, 1.75rem);
+      font-weight: 400;
+      margin-bottom: 38px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bsod-meta {
+      display: flex;
+      gap: 24px;
+      align-items: flex-start;
+    }
+
+    .qr-img {
+      width: 124px;
+      height: 124px;
+      background: #ffffff;
+      padding: 6px;
+      border-radius: 4px;
+      flex: 0 0 auto;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+
+    .bsod-details {
+      font-size: clamp(0.92rem, 1.35vw, 1.08rem);
+      line-height: 1.6;
+      font-weight: 300;
+    }
+
+    .stop-code {
+      margin-top: 14px;
+      font-size: 0.92rem;
+      opacity: 0.92;
+      letter-spacing: 0.4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="landing">
+    <header>
+      <div class="brand">
+        <div class="brand-badge">AB</div>
+        <span>ApexBench 3D</span>
+      </div>
+      <div class="status-pill"><span class="dot"></span> Vulkan &amp; DX12 Ready</div>
+    </header>
+
+    <main class="hero">
+      <div>
+        <div class="eyebrow">Real-Time Hardware Telemetry</div>
+        <h1>Push your graphics card to its thermal limit.</h1>
+        <p class="lead">
+          Run a full-screen 3D shader &amp; fan-torque stress test to measure sustained boost clocks,
+          VRAM bandwidth, and compute stability under peak load.
+        </p>
+
+        <div class="cta-row">
+          <button id="run-btn" type="button">Run GPU Benchmark Test</button>
+          <span class="secondary-note">Auto-enters full screen &bull; 3D Shader Load</span>
+        </div>
+
+        <div class="specs-grid">
+          <div class="spec-card">
+            <div class="spec-label">Render API</div>
+            <div class="spec-val">DirectX 12 U</div>
+          </div>
+          <div class="spec-card">
+            <div class="spec-label">Target Load</div>
+            <div class="spec-val">100% Compute</div>
+          </div>
+          <div class="spec-card">
+            <div class="spec-label">Shader Pass</div>
+            <div class="spec-val">8K Raymesh</div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="preview-card">
+        <div class="preview-head">
+          <span>Detected Adapter</span>
+          <span id="detected-gpu">WebGL Hardware GPU</span>
+        </div>
+        <div class="metric-list">
+          <div class="metric-row">
+            <div>
+              <div>Core Clock Calibration</div>
+              <div class="bar"><i style="width: 84%"></i></div>
+            </div>
+            <strong>2,865 MHz</strong>
+          </div>
+          <div class="metric-row">
+            <div>
+              <div>GDDR6X Bus Queue</div>
+              <div class="bar"><i style="width: 71%"></i></div>
+            </div>
+            <strong>21.4 Gbps</strong>
+          </div>
+          <div class="metric-row">
+            <div>
+              <div>Fan Curve Profile</div>
+              <div class="bar"><i style="width: 92%"></i></div>
+            </div>
+            <strong>Aggressive</strong>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Fullscreen 3D GPU Spin Stage -->
+  <section id="stage" aria-hidden="true">
+    <canvas id="gpu-canvas"></canvas>
+    <div class="hud">
+      <div class="hud-box">
+        <div class="hud-title">Shader &amp; Fan Pass</div>
+        <div class="hud-stat" id="hud-rpm">RPM: 1,450</div>
+      </div>
+      <div class="hud-box" style="text-align:right;">
+        <div class="hud-title">Die Temp (Cap 92&deg;C)</div>
+        <div class="hud-stat warm" id="hud-temp">64.0&deg;C</div>
+      </div>
+    </div>
+    <div class="test-progress-wrap">
+      <div class="test-progress-top">
+        <span id="test-phase">Initializing compute queues...</span>
+        <span id="test-pct">0%</span>
+      </div>
+      <div class="test-bar-track">
+        <div class="test-bar-fill" id="test-bar-fill"></div>
+      </div>
+    </div>
+    <div class="flash-overlay" id="flash"></div>
+  </section>
+
+  <!-- Windows BSOD Prank Screen -->
+  <section id="bsod" role="alert" aria-live="assertive">
+    <div class="bsod-inner">
+      <div class="sad">:(</div>
+      <p class="bsod-lead">
+        Your PC ran into a problem and needs to restart. We're just collecting some error info,
+        and then we'll restart for you.
+      </p>
+      <div class="bsod-pct" id="bsod-pct">0% complete</div>
+      <div class="bsod-meta">
+        <img class="qr-img" src="./assets/qrcode_dino.png" alt="Stop code QR" />
+        <div class="bsod-details">
+          <div>For more information about this issue and possible fixes, visit https://www.windows.com/stopcode</div>
+          <div>If you call a support person, give them this info:</div>
+          <div class="stop-code">Stop code: VIDEO_TDR_FAILURE (nvlddmkm.sys)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      const runBtn = document.getElementById("run-btn");
+      const stage = document.getElementById("stage");
+      const canvas = document.getElementById("gpu-canvas");
+      const ctx = canvas.getContext("2d");
+      const bsod = document.getElementById("bsod");
+      const flash = document.getElementById("flash");
+      const hudRpm = document.getElementById("hud-rpm");
+      const hudTemp = document.getElementById("hud-temp");
+      const bsodPct = document.getElementById("bsod-pct");
+      const testPhase = document.getElementById("test-phase");
+      const testPct = document.getElementById("test-pct");
+      const testBarFill = document.getElementById("test-bar-fill");
+
+      // Best-effort GPU name from WebGL
+      try {
+        const gl = document.createElement("canvas").getContext("webgl");
+        if (gl) {
+          const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+          if (dbg) {
+            const renderer = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+            if (renderer) document.getElementById("detected-gpu").textContent = renderer;
+          }
+        }
+      } catch (_) {}
+
+      let animId = null;
+      let crashTimer = null;
+      let holdTimer = null;
+      let pctTimer = null;
+      let startTime = 0;
+      let isCrashed = false;
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      // Lightweight software 3D renderer for a stylized GPU brick (always works offline)
+      function project(x, y, z, yaw, pitch, roll, fov, cx, cy) {
+        // Rotate Y (yaw)
+        let cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        let x1 = x * cosY + z * sinY;
+        let z1 = -x * sinY + z * cosY;
+
+        // Rotate X (pitch)
+        let cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+        let y2 = y * cosP - z1 * sinP;
+        let z2 = y * sinP + z1 * cosP;
+
+        // Rotate Z (roll)
+        let cosR = Math.cos(roll), sinR = Math.sin(roll);
+        let x3 = x1 * cosR - y2 * sinR;
+        let y3 = x1 * sinR + y2 * cosR;
+
+        const depth = z2 + fov;
+        const scale = fov / Math.max(depth, 40);
+        return {
+          x: cx + x3 * scale,
+          y: cy + y3 * scale,
+          z: z2,
+          scale
+        };
+      }
+
+      function drawGpuFrame(now) {
+        const elapsed = (now - startTime) / 1000;
+        const speedRamp = Math.min(1, elapsed / 7.0);
+        const yaw = elapsed * (1.5 + speedRamp * 4.2);
+        const pitch = 0.36 + Math.sin(elapsed * 2.1) * 0.06;
+        const roll = Math.cos(elapsed * 1.7) * 0.03;
+
+        const shake = 0;
+        const jx = (Math.random() - 0.5) * shake;
+        const jy = (Math.random() - 0.5) * shake;
+
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const cx = w / 2 + jx;
+        const cy = h / 2 + jy;
+
+        ctx.fillStyle = "#05070c";
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle radial glow behind GPU
+        const grad = ctx.createRadialGradient(cx, cy, 20, cx, cy, Math.min(w, h) * 0.42);
+        grad.addColorStop(0, "rgba(56, 189, 248, 0.20)");
+        grad.addColorStop(1, "rgba(5, 7, 12, 0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // GPU card dimensions (3D box)
+        const hw = 175, hh = 34, hd = 76;
+        const verts = [
+          [-hw, -hh, -hd], [hw, -hh, -hd], [hw, hh, -hd], [-hw, hh, -hd],
+          [-hw, -hh,  hd], [hw, -hh,  hd], [hw, hh,  hd], [-hw, hh,  hd]
+        ];
+
+        const faces = [
+          { idx: [0, 1, 2, 3], color: "#1e293b", stroke: "#38bdf8" }, // backplate
+          { idx: [4, 5, 6, 7], color: "#0f172a", stroke: "#818cf8" }, // shroud front
+          { idx: [0, 4, 7, 3], color: "#111827", stroke: "#334155" }, // bracket end
+          { idx: [1, 2, 6, 5], color: "#172033", stroke: "#475569" }, // tip
+          { idx: [0, 1, 5, 4], color: "#1f2937", stroke: "#22d3ee" }, // top RGB edge
+          { idx: [3, 2, 6, 7], color: "#0b1120", stroke: "#334155" }  // bottom
+        ];
+
+        const proj = verts.map(([x, y, z]) => project(x, y, z, yaw, pitch, roll, 460, cx, cy));
+
+        const sorted = faces
+          .map((f) => {
+            const avgZ = f.idx.reduce((acc, i) => acc + proj[i].z, 0) / 4;
+            return { ...f, avgZ };
+          })
+          .sort((a, b) => b.avgZ - a.avgZ);
+
+        for (const face of sorted) {
+          ctx.beginPath();
+          face.idx.forEach((vi, k) => {
+            const p = proj[vi];
+            if (k === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+          ctx.closePath();
+          ctx.fillStyle = face.color;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = face.stroke;
+          ctx.stroke();
+        }
+
+        // Draw spinning fans on the front face center
+        const centerProj = project(0, 0, hd + 2, yaw, pitch, roll, 460, cx, cy);
+        const fanOffsets = [-92, 0, 92];
+        for (const fx of fanOffsets) {
+          const fp = project(fx, 0, hd + 4, yaw, pitch, roll, 460, cx, cy);
+          const r = 34 * fp.scale;
+          if (r > 4) {
+            ctx.save();
+            ctx.translate(fp.x, fp.y);
+            ctx.rotate(elapsed * 38);
+            ctx.strokeStyle = "#7dd3fc";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.stroke();
+            for (let b = 0; b < 7; b++) {
+              const a = (b * Math.PI * 2) / 7;
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.lineTo(Math.cos(a) * r * 0.92, Math.sin(a) * r * 0.92);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+
+        // Calm, soothing telemetry capped at 92.0°C
+        const rpm = Math.round(1450 + speedRamp * 1250 + Math.sin(elapsed * 2.2) * 35);
+        const rawTemp = 64 + (elapsed / 7) * 27.6 + Math.sin(elapsed * 1.5) * 0.4;
+        const temp = Math.min(92.0, Math.max(64.0, rawTemp)).toFixed(1);
+        hudRpm.textContent = "RPM: " + rpm.toLocaleString();
+        hudTemp.textContent = temp + "\u00B0C";
+
+        // Real-looking benchmark loading bar over 5 seconds
+        const progress = Math.min(100, (elapsed / 7) * 100);
+        testBarFill.style.width = progress.toFixed(1) + "%";
+        testPct.textContent = Math.round(progress) + "%";
+        if (progress < 25) testPhase.textContent = "Warming shader pipelines...";
+        else if (progress < 55) testPhase.textContent = "Evaluating raymesh coherence...";
+        else if (progress < 85) testPhase.textContent = "Stabilizing boost clock curve...";
+        else testPhase.textContent = "Finalizing frame-time telemetry...";
+
+        if (!isCrashed) {
+          animId = requestAnimationFrame(drawGpuFrame);
+        }
+      }
+
+      const bsodAudio = new Audio("./assets/bsod-noise.mp3");
+      bsodAudio.preload = "auto";
+      let audioStopTimer = null;
+
+      function primeBsodAudio() {
+        try {
+          bsodAudio.muted = true;
+          bsodAudio.play().then(() => {
+            bsodAudio.pause();
+            bsodAudio.currentTime = 0;
+            bsodAudio.muted = false;
+          }).catch(() => {
+            bsodAudio.muted = false;
+          });
+        } catch (_) {}
+      }
+
+      function playBsodAudioFor2Sec() {
+        clearTimeout(audioStopTimer);
+        try {
+          bsodAudio.muted = false;
+          bsodAudio.currentTime = 0;
+          bsodAudio.play().catch(() => {});
+          audioStopTimer = setTimeout(() => {
+            bsodAudio.pause();
+            bsodAudio.currentTime = 0;
+          }, 2000);
+        } catch (_) {}
+      }
+
+      function triggerBsod() {
+        isCrashed = true;
+        cancelAnimationFrame(animId);
+        playBsodAudioFor2Sec();
+        flash.style.opacity = "0.35";
+        setTimeout(() => {
+          flash.style.opacity = "0";
+          stage.classList.remove("active");
+          bsod.classList.add("active");
+        }, 180);
+
+        // Slow, calm progress up to 14%, then hold the BSOD for 7 seconds
+        let pct = 0;
+        bsodPct.textContent = "0% complete";
+        pctTimer = setInterval(() => {
+          if (pct < 14) {
+            pct += 7;
+            if (pct > 14) pct = 14;
+            bsodPct.textContent = pct + "% complete";
+          } else {
+            clearInterval(pctTimer);
+          }
+        }, 900);
+
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(() => {
+          // Remains on the BSOD screen calmly after 7s hold
+        }, 7000);
+      }
+
+      async function enterFullscreenSafely() {
+        const el = document.documentElement;
+        try {
+          if (el.requestFullscreen) await el.requestFullscreen();
+          else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+        } catch (_) {
+          // Fallback if browser blocks fullscreen
+        }
+      }
+
+      runBtn.addEventListener("click", async () => {
+        primeBsodAudio();
+        isCrashed = false;
+        startTime = performance.now();
+        testBarFill.style.width = "0%";
+        testPct.textContent = "0%";
+        testPhase.textContent = "Initializing compute queues...";
+        stage.classList.add("active");
+        bsod.classList.remove("active");
+        resize();
+        await enterFullscreenSafely();
+
+        animId = requestAnimationFrame(drawGpuFrame);
+
+        clearTimeout(crashTimer);
+        clearTimeout(holdTimer);
+        crashTimer = setTimeout(triggerBsod, 7000);
+      });
+
+      // Pranker's hidden exit: triple-click on BSOD or press Ctrl+Shift+X
+      let bsodClicks = 0;
+      let clickReset = null;
+      bsod.addEventListener("click", () => {
+        bsodClicks += 1;
+        clearTimeout(clickReset);
+        clickReset = setTimeout(() => (bsodClicks = 0), 700);
+        if (bsodClicks >= 3) {
+          bsodClicks = 0;
+          bsod.classList.remove("active");
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "x") {
+          clearTimeout(crashTimer);
+          clearTimeout(audioStopTimer);
+          clearInterval(pctTimer);
+          bsodAudio.pause();
+          bsodAudio.currentTime = 0;
+          cancelAnimationFrame(animId);
+          bsod.classList.remove("active");
+          stage.classList.remove("active");
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
