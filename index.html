@@ -490,6 +490,94 @@
       opacity: 0.92;
       letter-spacing: 0.4px;
     }
+
+    /* Fullscreen Exit Warning Modal */
+    #fs-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 10001;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(5, 7, 12, 0.82);
+      backdrop-filter: blur(10px);
+      cursor: default;
+    }
+
+    #fs-modal.active {
+      display: flex;
+    }
+
+    .fs-modal-card {
+      width: min(480px, 100%);
+      background: var(--panel);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      color: var(--text);
+    }
+
+    .fs-modal-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .fs-modal-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+      line-height: 1.25;
+    }
+
+    .fs-modal-body {
+      color: var(--muted);
+      font-size: 0.98rem;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+
+    .fs-modal-actions {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    #fs-understand-btn {
+      appearance: none;
+      border: 0;
+      cursor: pointer;
+      padding: 12px 24px;
+      border-radius: 10px;
+      font-size: 0.96rem;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      color: #04101d;
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+      box-shadow: 0 10px 26px rgba(56, 189, 248, 0.28);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+
+    #fs-understand-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 30px rgba(56, 189, 248, 0.38);
+      filter: brightness(1.06);
+    }
+
+    #fs-understand-btn:active {
+      transform: translateY(0);
+    }
   </style>
 </head>
 <body>
@@ -617,6 +705,20 @@
     </div>
   </section>
 
+  <!-- Fullscreen Exit Warning Modal -->
+  <div id="fs-modal" role="dialog" aria-modal="true" aria-labelledby="fs-modal-title" aria-hidden="true">
+    <div class="fs-modal-card">
+      <div class="fs-modal-badge">! Warning</div>
+      <h2 class="fs-modal-title" id="fs-modal-title">Full Screen Mode Interrupted</h2>
+      <p class="fs-modal-body">
+        Please do not exit full screen mode during the test. Exiting early will consume your free trial and the benchmark will not be performed properly.
+      </p>
+      <div class="fs-modal-actions">
+        <button id="fs-understand-btn" type="button">I Understand</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       const runBtn = document.getElementById("run-btn");
@@ -667,6 +769,8 @@
       const ctx = canvas.getContext("2d");
       const bsod = document.getElementById("bsod");
       const flash = document.getElementById("flash");
+      const fsModal = document.getElementById("fs-modal");
+      const fsUnderstandBtn = document.getElementById("fs-understand-btn");
       const hudRpm = document.getElementById("hud-rpm");
       const hudTemp = document.getElementById("hud-temp");
       const bsodPct = document.getElementById("bsod-pct");
@@ -689,9 +793,15 @@
       let animId = null;
       let crashTimer = null;
       let holdTimer = null;
+      let flashTimer = null;
       let pctTimer = null;
       let startTime = 0;
+      let isTestRunning = false;
+      let isPausedByExit = false;
       let isCrashed = false;
+      let isEscaping = false;
+      let bsodClicks = 0;
+      let clickReset = null;
 
       function resize() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -838,7 +948,7 @@
         else if (progress < 85) testPhase.textContent = "Stabilizing boost clock curve...";
         else testPhase.textContent = "Finalizing frame-time telemetry...";
 
-        if (!isCrashed) {
+        if (!isCrashed && isTestRunning) {
           animId = requestAnimationFrame(drawGpuFrame);
         }
       }
@@ -874,11 +984,23 @@
       }
 
       function triggerBsod() {
+        isTestRunning = false;
+        isPausedByExit = false;
         isCrashed = true;
-        cancelAnimationFrame(animId);
+        clearTimeout(crashTimer);
+        clearTimeout(flashTimer);
+        clearTimeout(holdTimer);
+        clearInterval(pctTimer);
+        crashTimer = null;
+        if (animId !== null) {
+          cancelAnimationFrame(animId);
+          animId = null;
+        }
+        fsModal.classList.remove("active");
+        fsModal.setAttribute("aria-hidden", "true");
         playBsodAudioFor2Sec();
         flash.style.opacity = "0.35";
-        setTimeout(() => {
+        flashTimer = setTimeout(() => {
           flash.style.opacity = "0";
           stage.classList.remove("active");
           bsod.classList.add("active");
@@ -894,13 +1016,17 @@
             bsodPct.textContent = pct + "% complete";
           } else {
             clearInterval(pctTimer);
+            pctTimer = null;
           }
         }, 900);
 
-        clearTimeout(holdTimer);
         holdTimer = setTimeout(() => {
           // Remains on the BSOD screen calmly after 7s hold
         }, 7000);
+      }
+
+      function getFullscreenElement() {
+        return document.fullscreenElement || document.webkitFullscreenElement || null;
       }
 
       async function enterFullscreenSafely() {
@@ -913,6 +1039,95 @@
         }
       }
 
+      function exitFullscreenSafely() {
+        if (!getFullscreenElement()) return;
+        isEscaping = true;
+        try {
+          const p = document.exitFullscreen
+            ? document.exitFullscreen()
+            : document.webkitExitFullscreen
+              ? document.webkitExitFullscreen()
+              : null;
+          if (p && typeof p.catch === "function") {
+            p.catch(() => {
+              isEscaping = false;
+            });
+          }
+        } catch (_) {
+          isEscaping = false;
+        }
+        setTimeout(() => {
+          isEscaping = false;
+        }, 1000);
+      }
+
+      function showFullscreenWarning() {
+        isTestRunning = false;
+        isPausedByExit = true;
+        clearTimeout(crashTimer);
+        crashTimer = null;
+        if (animId !== null) {
+          cancelAnimationFrame(animId);
+          animId = null;
+        }
+        fsModal.classList.add("active");
+        fsModal.setAttribute("aria-hidden", "false");
+        fsUnderstandBtn.focus();
+      }
+
+      function handleFullscreenChange() {
+        if (getFullscreenElement()) return;
+        if (isEscaping) {
+          isEscaping = false;
+          return;
+        }
+        if (isPausedByExit) return;
+        if (isTestRunning || isCrashed) {
+          showFullscreenWarning();
+        }
+      }
+
+      document.addEventListener("fullscreenchange", handleFullscreenChange);
+      document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+
+      fsUnderstandBtn.addEventListener("click", () => {
+        fsModal.classList.remove("active");
+        fsModal.setAttribute("aria-hidden", "true");
+        isPausedByExit = false;
+        enterFullscreenSafely();
+        triggerBsod();
+      });
+
+      function exitPrank() {
+        isTestRunning = false;
+        isPausedByExit = false;
+        isCrashed = false;
+        bsodClicks = 0;
+        clearTimeout(clickReset);
+        clearTimeout(crashTimer);
+        clearTimeout(holdTimer);
+        clearTimeout(flashTimer);
+        clearTimeout(audioStopTimer);
+        clearInterval(pctTimer);
+        crashTimer = null;
+        holdTimer = null;
+        flashTimer = null;
+        audioStopTimer = null;
+        pctTimer = null;
+        bsodAudio.pause();
+        bsodAudio.currentTime = 0;
+        if (animId !== null) {
+          cancelAnimationFrame(animId);
+          animId = null;
+        }
+        flash.style.opacity = "0";
+        fsModal.classList.remove("active");
+        fsModal.setAttribute("aria-hidden", "true");
+        bsod.classList.remove("active");
+        stage.classList.remove("active");
+        exitFullscreenSafely();
+      }
+
       runBtn.addEventListener("click", async () => {
         if (isUnsupportedDevice) {
           deviceWarning.classList.add("active");
@@ -920,15 +1135,22 @@
         }
         primeBsodAudio();
         isCrashed = false;
+        isPausedByExit = false;
+        isEscaping = false;
+        isTestRunning = true;
         startTime = performance.now();
         testBarFill.style.width = "0%";
         testPct.textContent = "0%";
         testPhase.textContent = "Initializing compute queues...";
+        fsModal.classList.remove("active");
+        fsModal.setAttribute("aria-hidden", "true");
         stage.classList.add("active");
         bsod.classList.remove("active");
         resize();
         await enterFullscreenSafely();
 
+        if (!isTestRunning) return;
+        startTime = performance.now();
         animId = requestAnimationFrame(drawGpuFrame);
 
         clearTimeout(crashTimer);
@@ -937,34 +1159,18 @@
       });
 
       // Pranker's hidden exit: triple-click on BSOD or press Ctrl+Shift+X
-      let bsodClicks = 0;
-      let clickReset = null;
       bsod.addEventListener("click", () => {
         bsodClicks += 1;
         clearTimeout(clickReset);
         clickReset = setTimeout(() => (bsodClicks = 0), 700);
         if (bsodClicks >= 3) {
-          bsodClicks = 0;
-          bsod.classList.remove("active");
-          if (document.fullscreenElement && document.exitFullscreen) {
-            document.exitFullscreen().catch(() => {});
-          }
+          exitPrank();
         }
       });
 
       window.addEventListener("keydown", (e) => {
         if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "x") {
-          clearTimeout(crashTimer);
-          clearTimeout(audioStopTimer);
-          clearInterval(pctTimer);
-          bsodAudio.pause();
-          bsodAudio.currentTime = 0;
-          cancelAnimationFrame(animId);
-          bsod.classList.remove("active");
-          stage.classList.remove("active");
-          if (document.fullscreenElement && document.exitFullscreen) {
-            document.exitFullscreen().catch(() => {});
-          }
+          exitPrank();
         }
       });
     })();
