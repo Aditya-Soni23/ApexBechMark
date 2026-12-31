@@ -92,6 +92,56 @@
       box-shadow: 0 0 10px var(--ok);
     }
 
+    .status-pill.unsupported {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    .status-pill.unsupported .dot {
+      background: var(--danger);
+      box-shadow: 0 0 10px var(--danger);
+    }
+
+    .device-warning {
+      display: none;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 16px;
+      margin-bottom: 22px;
+      border-radius: 12px;
+      background: rgba(239, 68, 68, 0.10);
+      border: 1px solid rgba(239, 68, 68, 0.42);
+      color: #fecaca;
+      font-size: 0.94rem;
+      line-height: 1.5;
+      max-width: 58ch;
+    }
+
+    .device-warning.active {
+      display: flex;
+    }
+
+    .device-warning-icon {
+      flex: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.22);
+      color: #fca5a5;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+      margin-top: 1px;
+    }
+
+    .device-warning strong {
+      display: block;
+      color: #fee2e2;
+      margin-bottom: 2px;
+    }
+
     main.hero {
       flex: 1;
       max-width: 1120px;
@@ -163,6 +213,16 @@
 
     #run-btn:active {
       transform: translateY(0);
+    }
+
+    #run-btn:disabled {
+      cursor: not-allowed;
+      background: #1f2937;
+      color: #94a3b8;
+      box-shadow: none;
+      border: 1px solid var(--border);
+      transform: none;
+      filter: none;
     }
 
     .secondary-note {
@@ -439,7 +499,7 @@
         <div class="brand-badge">AB</div>
         <span>ApexBench 3D</span>
       </div>
-      <div class="status-pill"><span class="dot"></span> Vulkan &amp; DX12 Ready</div>
+      <div class="status-pill" id="status-pill"><span class="dot"></span> <span id="status-text">Vulkan &amp; DX12 Ready</span></div>
     </header>
 
     <main class="hero">
@@ -451,9 +511,17 @@
           VRAM bandwidth, and compute stability under peak load.
         </p>
 
+        <div class="device-warning" id="device-warning" role="alert">
+          <div class="device-warning-icon" aria-hidden="true">!</div>
+          <div>
+            <strong>Unsupported Device</strong>
+            This test is only for PCs, desktops, and laptops — not mobile devices, tablets, or any other device. Please open this page on a computer to run the benchmark.
+          </div>
+        </div>
+
         <div class="cta-row">
           <button id="run-btn" type="button">Run GPU Benchmark Test</button>
-          <span class="secondary-note">Auto-enters full screen &bull; 3D Shader Load</span>
+          <span class="secondary-note" id="run-note">Auto-enters full screen &bull; 3D Shader Load</span>
         </div>
 
         <div class="specs-grid">
@@ -552,7 +620,49 @@
   <script>
     (function () {
       const runBtn = document.getElementById("run-btn");
+      const runNote = document.getElementById("run-note");
+      const statusPill = document.getElementById("status-pill");
+      const statusText = document.getElementById("status-text");
+      const deviceWarning = document.getElementById("device-warning");
       const stage = document.getElementById("stage");
+
+      function isNonDesktopDevice() {
+        const ua = navigator.userAgent || "";
+        if (navigator.userAgentData && navigator.userAgentData.mobile === true) {
+          return true;
+        }
+        const mobileOrOtherRe =
+          /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet|Silk|Kindle|PlayBook|BB10|Windows Phone|Nintendo|PlayStation|Xbox|SmartTV|SMART-TV|AppleTV|CrKey|Roku|BRAVIA/i;
+        if (mobileOrOtherRe.test(ua)) {
+          return true;
+        }
+        // iPadOS 13+ reports a macOS desktop user agent with touch points
+        const isIPadDesktopMode =
+          (navigator.platform === "MacIntel" || /Macintosh/i.test(ua)) &&
+          (navigator.maxTouchPoints || 0) > 1;
+        if (isIPadDesktopMode) {
+          return true;
+        }
+        // Catch touch-only devices that lack any mouse/trackpad fine pointer
+        if (
+          window.matchMedia &&
+          window.matchMedia("(pointer: coarse)").matches &&
+          !window.matchMedia("(any-pointer: fine)").matches
+        ) {
+          return true;
+        }
+        return false;
+      }
+
+      const isUnsupportedDevice = isNonDesktopDevice();
+      if (isUnsupportedDevice) {
+        deviceWarning.classList.add("active");
+        runBtn.disabled = true;
+        runBtn.textContent = "PC / Desktop / Laptop Only";
+        runNote.textContent = "Blocked on mobile & other devices";
+        statusPill.classList.add("unsupported");
+        statusText.textContent = "Unsupported Device";
+      }
       const canvas = document.getElementById("gpu-canvas");
       const ctx = canvas.getContext("2d");
       const bsod = document.getElementById("bsod");
@@ -804,6 +914,10 @@
       }
 
       runBtn.addEventListener("click", async () => {
+        if (isUnsupportedDevice) {
+          deviceWarning.classList.add("active");
+          return;
+        }
         primeBsodAudio();
         isCrashed = false;
         startTime = performance.now();
