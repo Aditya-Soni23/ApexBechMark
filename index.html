@@ -705,11 +705,11 @@
     </div>
   </section>
 
-  <!-- Fullscreen Exit Warning Modal -->
+  <!-- Fullscreen Warning Modal -->
   <div id="fs-modal" role="dialog" aria-modal="true" aria-labelledby="fs-modal-title" aria-hidden="true">
     <div class="fs-modal-card">
-      <div class="fs-modal-badge">! Warning</div>
-      <h2 class="fs-modal-title" id="fs-modal-title">Full Screen Mode Interrupted</h2>
+      <div class="fs-modal-badge">! Notice</div>
+      <h2 class="fs-modal-title" id="fs-modal-title">Full Screen Mode Required</h2>
       <p class="fs-modal-body">
         Please do not exit full screen mode during the test. Exiting early will consume your free trial and the benchmark will not be performed properly.
       </p>
@@ -770,6 +770,7 @@
       const bsod = document.getElementById("bsod");
       const flash = document.getElementById("flash");
       const fsModal = document.getElementById("fs-modal");
+      const fsModalTitle = document.getElementById("fs-modal-title");
       const fsUnderstandBtn = document.getElementById("fs-understand-btn");
       const hudRpm = document.getElementById("hud-rpm");
       const hudTemp = document.getElementById("hud-temp");
@@ -800,6 +801,7 @@
       let isPausedByExit = false;
       let isCrashed = false;
       let isEscaping = false;
+      let modalAction = null;
       let bsodClicks = 0;
       let clickReset = null;
 
@@ -987,6 +989,7 @@
         isTestRunning = false;
         isPausedByExit = false;
         isCrashed = true;
+        modalAction = null;
         clearTimeout(crashTimer);
         clearTimeout(flashTimer);
         clearTimeout(holdTimer);
@@ -1061,6 +1064,19 @@
         }, 1000);
       }
 
+      function openFullscreenModal(action, titleText) {
+        modalAction = action;
+        fsModalTitle.textContent = titleText;
+        fsModal.classList.add("active");
+        fsModal.setAttribute("aria-hidden", "false");
+        fsUnderstandBtn.focus();
+      }
+
+      function closeFullscreenModal() {
+        fsModal.classList.remove("active");
+        fsModal.setAttribute("aria-hidden", "true");
+      }
+
       function showFullscreenWarning() {
         isTestRunning = false;
         isPausedByExit = true;
@@ -1070,9 +1086,7 @@
           cancelAnimationFrame(animId);
           animId = null;
         }
-        fsModal.classList.add("active");
-        fsModal.setAttribute("aria-hidden", "false");
-        fsUnderstandBtn.focus();
+        openFullscreenModal("force-bsod", "Full Screen Mode Interrupted");
       }
 
       function handleFullscreenChange() {
@@ -1090,18 +1104,49 @@
       document.addEventListener("fullscreenchange", handleFullscreenChange);
       document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
 
-      fsUnderstandBtn.addEventListener("click", () => {
-        fsModal.classList.remove("active");
-        fsModal.setAttribute("aria-hidden", "true");
+      async function startBenchmark() {
+        primeBsodAudio();
+        isCrashed = false;
         isPausedByExit = false;
-        enterFullscreenSafely();
-        triggerBsod();
+        isEscaping = false;
+        isTestRunning = true;
+        startTime = performance.now();
+        testBarFill.style.width = "0%";
+        testPct.textContent = "0%";
+        testPhase.textContent = "Initializing compute queues...";
+        closeFullscreenModal();
+        stage.classList.add("active");
+        bsod.classList.remove("active");
+        resize();
+        await enterFullscreenSafely();
+
+        if (!isTestRunning) return;
+        startTime = performance.now();
+        animId = requestAnimationFrame(drawGpuFrame);
+
+        clearTimeout(crashTimer);
+        clearTimeout(holdTimer);
+        crashTimer = setTimeout(triggerBsod, 7000);
+      }
+
+      fsUnderstandBtn.addEventListener("click", () => {
+        const action = modalAction;
+        modalAction = null;
+        closeFullscreenModal();
+        isPausedByExit = false;
+        if (action === "start-test") {
+          startBenchmark();
+        } else {
+          enterFullscreenSafely();
+          triggerBsod();
+        }
       });
 
       function exitPrank() {
         isTestRunning = false;
         isPausedByExit = false;
         isCrashed = false;
+        modalAction = null;
         bsodClicks = 0;
         clearTimeout(clickReset);
         clearTimeout(crashTimer);
@@ -1121,41 +1166,18 @@
           animId = null;
         }
         flash.style.opacity = "0";
-        fsModal.classList.remove("active");
-        fsModal.setAttribute("aria-hidden", "true");
+        closeFullscreenModal();
         bsod.classList.remove("active");
         stage.classList.remove("active");
         exitFullscreenSafely();
       }
 
-      runBtn.addEventListener("click", async () => {
+      runBtn.addEventListener("click", () => {
         if (isUnsupportedDevice) {
           deviceWarning.classList.add("active");
           return;
         }
-        primeBsodAudio();
-        isCrashed = false;
-        isPausedByExit = false;
-        isEscaping = false;
-        isTestRunning = true;
-        startTime = performance.now();
-        testBarFill.style.width = "0%";
-        testPct.textContent = "0%";
-        testPhase.textContent = "Initializing compute queues...";
-        fsModal.classList.remove("active");
-        fsModal.setAttribute("aria-hidden", "true");
-        stage.classList.add("active");
-        bsod.classList.remove("active");
-        resize();
-        await enterFullscreenSafely();
-
-        if (!isTestRunning) return;
-        startTime = performance.now();
-        animId = requestAnimationFrame(drawGpuFrame);
-
-        clearTimeout(crashTimer);
-        clearTimeout(holdTimer);
-        crashTimer = setTimeout(triggerBsod, 7000);
+        openFullscreenModal("start-test", "Full Screen Mode Required");
       });
 
       // Pranker's hidden exit: triple-click on BSOD or press Ctrl+Shift+X
